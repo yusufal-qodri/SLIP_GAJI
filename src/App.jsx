@@ -1,18 +1,17 @@
 import { useState, useMemo } from "react";
 
 const EMPLOYEES = [
-  { id: "yusuf", name: "Yusuf", role: "Staf Operasional", rate: 50000, bonus: 100000 },
-  { id: "bili",  name: "Bili",  role: "Spesialis / Senior", rate: 100000, bonus: 100000, specialRule: true },
-  { id: "nana",  name: "Nana",  role: "Staf Operasional", rate: 65000, bonus: 100000 },
-  { id: "haha",  name: "Haha",  role: "Staf Operasional", rate: 65000, bonus: 100000 },
-  { id: "jaha",  name: "Jaha",  role: "Staf Operasional", rate: 65000, bonus: 100000 },
+  { id: "bili",    name: "BILI",    role: "Spesialis / Senior", rate: 100000, bonus: 100000, specialRule: true },
+  { id: "nasikin", name: "NASIKIN", role: "Staf Operasional",   rate: 65000,  bonus: 100000 },
+  { id: "diki",    name: "DIKI",    role: "Staf Operasional",   rate: 65000,  bonus: 100000 },
+  { id: "rizki",   name: "RIZKI",   role: "Staf Operasional",   rate: 65000,  bonus: 100000 },
 ];
 
 function getBonusPct(absentCount) {
-  if (absentCount <= 4) return 100;
-  if (absentCount === 5) return 75;
-  if (absentCount === 6) return 50;
-  if (absentCount === 7) return 25;
+  if (absentCount <= 2) return 100;
+  if (absentCount === 3) return 75;
+  if (absentCount === 4) return 50;
+  if (absentCount === 5) return 25;
   return 0;
 }
 
@@ -243,7 +242,12 @@ const css = `
     border-color: #10b981;
     color: #059669;
   }
-  .day-btn.absent {
+  .day-btn.izin {
+    background: #fefce8;
+    border-color: #eab308;
+    color: #a16207;
+  }
+  .day-btn.absent, .day-btn.alpha {
     background: #fef2f2;
     border-color: #ef4444;
     color: #dc2626;
@@ -251,8 +255,27 @@ const css = `
   .day-btn.holiday {
     background: #f1f5f9;
     border-color: #cbd5e1;
-    color: #94a3b8;
-    cursor: not-allowed;
+    color: #64748b;
+  }
+  .day-btn.holiday.present {
+    background: #dbeafe;
+    border-color: #2563eb;
+    color: #1d4ed8;
+  }
+  .alert-banner {
+    background: #fffbeb;
+    border: 1px solid #f59e0b;
+    color: #92400e;
+    padding: 14px 20px;
+    border-radius: var(--radius-md);
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 14px;
+    font-weight: 500;
   }
   .day-num { font-size: 14px; font-weight: 600; }
   .day-status { font-size: 8px; font-weight: 700; margin-top: 2px; }
@@ -439,29 +462,63 @@ export default function App() {
   const [slipTarget, setSlipTarget] = useState(null);
 
   const [attendance, setAttendance] = useLocalStorage("payroll_attendance", {});
+  const [izinOrder, setIzinOrder] = useLocalStorage("payroll_izin_order", {});
   const [holidays, setHolidays] = useLocalStorage("payroll_holidays", {});
   const [holidayInput, setHolidayInput] = useLocalStorage("payroll_holidayinput", {});
 
   const daysInMonth = getDaysInMonth(year, month);
   const allDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
 
+  const missingHolidayEmps = EMPLOYEES.filter(emp => (holidays[emp.id] || []).length === 0);
+  const allHolidaysConfigured = missingHolidayEmps.length === 0;
+
   function getHolidaysForEmp(empId) {
     return (holidays[empId] || []);
   }
 
   function getAttendance(empId, day) {
-    return attendance[empId]?.[day] || null;
+    const val = attendance[empId]?.[day] || null;
+    return val === "absent" ? "alpha" : val;
   }
 
   function toggleDay(empId, day) {
     const hols = getHolidaysForEmp(empId);
-    if (hols.includes(day)) return;
+    if (hols.length === 0) {
+      alert("Wajib atur hari libur terlebih dahulu untuk karyawan ini di tab 'Atur Libur'!");
+      setTab("libur");
+      return;
+    }
+
+    const isHol = hols.includes(day);
     const cur = getAttendance(empId, day);
-    const next = cur === "present" ? "absent" : "present";
+
+    let next;
+    if (isHol) {
+      next = cur === "present" ? null : "present";
+    } else {
+      if (!cur) next = "present";
+      else if (cur === "present") next = "izin";
+      else if (cur === "izin") next = "alpha";
+      else next = null;
+    }
+
     setAttendance(prev => ({
       ...prev,
       [empId]: { ...(prev[empId] || {}), [day]: next }
     }));
+
+    if (next === "izin") {
+      setIzinOrder(prev => {
+        const list = prev[day] || [];
+        if (list.includes(empId)) return prev;
+        return { ...prev, [day]: [...list, empId] };
+      });
+    } else if (cur === "izin") {
+      setIzinOrder(prev => {
+        const list = (prev[day] || []).filter(id => id !== empId);
+        return { ...prev, [day]: list };
+      });
+    }
   }
 
   function applyHolidays(empId, raw) {
@@ -470,27 +527,52 @@ export default function App() {
     setHolidayInput(prev => ({ ...prev, [empId]: raw }));
   }
 
-  function getGroupAbsentDays() {
-    const dayCounts = {};
-    for (const emp of EMPLOYEES) {
-      if (emp.id === "bili") continue;
-      const hols = getHolidaysForEmp(emp.id);
-      for (const day of allDays) {
+  // Mengembalikan Map<day, Set<empId>> berisi karyawan yang bonusnya hangus pada hari tersebut
+  function getBonusHangusByDay() {
+    const hangusMap = {};
+    for (const day of allDays) {
+      const alphaEmps = [];
+      const izinEmps = [];
+
+      for (const emp of EMPLOYEES) {
+        if (emp.id === "bili") continue;
+        const hols = getHolidaysForEmp(emp.id);
         if (hols.includes(day)) continue;
+
         const att = getAttendance(emp.id, day);
-        if (att === "absent") {
-          dayCounts[day] = (dayCounts[day] || 0) + 1;
+        if (att === "alpha") alphaEmps.push(emp.id);
+        else if (att === "izin") izinEmps.push(emp.id);
+      }
+
+      const totalAbsent = alphaEmps.length + izinEmps.length;
+      if (totalAbsent >= 2) {
+        const hangusSet = new Set();
+        // Jika 2 orang atau lebih tidak masuk tanpa izin, semua yang tidak masuk hangus bonusnya
+        if (alphaEmps.length >= 2) {
+          alphaEmps.forEach(id => hangusSet.add(id));
+          izinEmps.forEach(id => hangusSet.add(id));
+        } else {
+          // Yang tanpa izin di hari ramai tetap hangus
+          alphaEmps.forEach(id => hangusSet.add(id));
+          // Untuk yang izin: hanya orang pertama yang izin tetap dapat bonus, selanjutnya hangus
+          const ordered = (izinOrder[day] || []).filter(id => izinEmps.includes(id));
+          for (const id of izinEmps) {
+            if (!ordered.includes(id)) ordered.push(id);
+          }
+          ordered.slice(1).forEach(id => hangusSet.add(id));
         }
+        hangusMap[day] = hangusSet;
       }
     }
-    return new Set(Object.entries(dayCounts).filter(([,c]) => c >= 2).map(([d]) => +d));
+    return hangusMap;
   }
 
-  function calcSummary(emp, groupAbsentDays) {
+  function calcSummary(emp, bonusHangusByDay) {
     const hols = getHolidaysForEmp(emp.id);
     let absentDays = 0;
     let bonusHangus = false;
     let presentDays = 0;
+    let workedHolidayDays = 0;
     let potonganHari = 0;
     let biliExtraAbsent = 0;
 
@@ -498,16 +580,22 @@ export default function App() {
       const isHol = hols.includes(day);
       const att = getAttendance(emp.id, day);
 
-      if (isHol) continue;
+      if (isHol) {
+        if (att === "present") {
+          presentDays++;
+          workedHolidayDays++;
+        }
+        continue;
+      }
 
       if (att === "present") {
         presentDays++;
-      } else if (att === "absent") {
+      } else if (att === "alpha" || att === "izin") {
         if (emp.id === "bili") {
           biliExtraAbsent++;
           if (biliExtraAbsent > 2) potonganHari++;
         } else {
-          if (groupAbsentDays.has(day)) {
+          if (bonusHangusByDay[day]?.has(emp.id)) {
             bonusHangus = true;
           }
           absentDays++;
@@ -518,6 +606,9 @@ export default function App() {
     let paidDays = presentDays;
     if (emp.id === "bili") {
       paidDays = presentDays + Math.min(biliExtraAbsent, 2);
+    } else {
+      // Potongan gaji akhir bulan: selisih hari tidak masuk di luar kompensasi masuk di hari libur
+      potonganHari = Math.max(0, absentDays - workedHolidayDays);
     }
     const baseGaji = paidDays * emp.rate;
 
@@ -534,8 +625,9 @@ export default function App() {
     const total = baseGaji + bonusValue;
 
     return {
-      workDays: 30,
+      workDays: daysInMonth - hols.length,
       presentDays,
+      workedHolidayDays,
       absentDays: emp.id === "bili" ? biliExtraAbsent : absentDays,
       potonganHari,
       baseGaji,
@@ -547,12 +639,12 @@ export default function App() {
   }
 
   const summaries = useMemo(() => {
-    const groupAbsentDays = getGroupAbsentDays();
+    const bonusHangusByDay = getBonusHangusByDay();
     const out = {};
-    for (const emp of EMPLOYEES) out[emp.id] = calcSummary(emp, groupAbsentDays);
+    for (const emp of EMPLOYEES) out[emp.id] = calcSummary(emp, bonusHangusByDay);
     return out;
   // eslint-disable-next-line
-  }, [attendance, holidays, month, year]);
+  }, [attendance, izinOrder, holidays, month, year]);
 
   const [syncStatus, setSyncStatus] = useState(null);
   const [syncError, setSyncError] = useState(null);
@@ -657,6 +749,7 @@ export default function App() {
               onClick={() => {
                 if (window.confirm("Reset semua data bulan ini?")) {
                   setAttendance({});
+                  setIzinOrder({});
                   setHolidays({});
                   setHolidayInput({});
                 }
@@ -686,10 +779,21 @@ export default function App() {
               {MONTHS.map((m, i) => <option key={i} value={i}>{m}</option>)}
             </select>
             <select className="select-box" value={year} onChange={e => setYear(+e.target.value)}>
-              {[2027, 2028, 2029, 2030].map(y => <option key={y} value={y}>{y}</option>)}
+              {[2026, 2027, 2028, 2029, 2030].map(y => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
         </div>
+
+        {!allHolidaysConfigured && tab !== "libur" && (
+          <div className="alert-banner animate-fade">
+            <span>
+              ⚠️ <strong>Wajib Atur Libur:</strong> Harap isi tanggal libur untuk semua karyawan ({missingHolidayEmps.map(e => e.name).join(", ")}) terlebih dahulu.
+            </span>
+            <button className="btn btn-primary" onClick={() => setTab("libur")}>
+              Isi Hari Libur
+            </button>
+          </div>
+        )}
 
         {/* Tab: Absensi */}
         {tab === "absensi" && (
@@ -720,19 +824,31 @@ export default function App() {
                         const att = getAttendance(emp.id, day);
                         let cls = "day-btn";
                         if (isHol) cls += " holiday";
-                        else if (att === "present") cls += " present";
-                        else if (att === "absent") cls += " absent";
+                        if (att === "present") cls += " present";
+                        else if (att === "izin") cls += " izin";
+                        else if (att === "alpha") cls += " alpha";
+
+                        let label = "—";
+                        if (isHol) {
+                          label = att === "present" ? "HADIR*" : "LBR";
+                        } else if (att === "present") {
+                          label = "HADIR";
+                        } else if (att === "izin") {
+                          const idx = (izinOrder[day] || []).indexOf(emp.id);
+                          label = idx >= 0 ? `IZIN#${idx + 1}` : "IZIN";
+                        } else if (att === "alpha") {
+                          label = "ALPHA";
+                        }
 
                         return (
                           <button
                             key={day}
                             className={cls}
-                            onClick={() => !isHol && toggleDay(emp.id, day)}
+                            onClick={() => toggleDay(emp.id, day)}
+                            title={isHol ? "Hari libur (klik jika masuk di hari libur)" : "Klik: Hadir -> Izin -> Alpha -> Kosong"}
                           >
                             <span className="day-num">{day}</span>
-                            <span className="day-status">
-                              {isHol ? "LBR" : att === "present" ? "HADIR" : att === "absent" ? "ABSEN" : "—"}
-                            </span>
+                            <span className="day-status">{label}</span>
                           </button>
                         );
                       })}
@@ -741,7 +857,10 @@ export default function App() {
                     <div className="stats-grid">
                       <div className="stat-card">
                         <span className="stat-label">Hadir</span>
-                        <span className="stat-value" style={{color: 'var(--accent-emerald)'}}>{s.presentDays}</span>
+                        <span className="stat-value" style={{color: 'var(--accent-emerald)'}}>
+                          {s.presentDays}
+                          {s.workedHolidayDays > 0 && <span style={{fontSize:'11px', color:'var(--primary)'}}> (+{s.workedHolidayDays} lbr)</span>}
+                        </span>
                       </div>
                       <div className="stat-card">
                         <span className="stat-label">Absen</span>
@@ -778,7 +897,10 @@ export default function App() {
         {/* Tab: Libur */}
         {tab === "libur" && (
           <div className="emp-card animate-fade" style={{padding:'24px'}}>
-            <h2 style={{fontSize: '18px', fontWeight: 700, marginBottom: '16px'}}>Atur Hari Libur</h2>
+            <h2 style={{fontSize: '18px', fontWeight: 700, marginBottom: '6px'}}>Atur Hari Libur (Wajib Diisi)</h2>
+            <p style={{fontSize: '13px', color: 'var(--text-muted)', marginBottom: '16px'}}>
+              Masukkan tanggal libur per karyawan (pisahkan dengan koma). Jika karyawan masuk di hari libur, klik tanggal libur tersebut di tab Absensi untuk menandai hadir.
+            </p>
             <div style={{display:'grid', gridTemplateColumns:'repeat(auto-fill, minmax(280px, 1fr))', gap:'16px'}}>
               {EMPLOYEES.map(emp => (
                 <div key={emp.id} style={{padding:'16px', background:'#f8fafc', borderRadius:'12px', border:'1px solid var(--border-color)'}}>
@@ -790,8 +912,8 @@ export default function App() {
                     value={holidayInput[emp.id] || ""}
                     onChange={e => applyHolidays(emp.id, e.target.value)}
                   />
-                  <div style={{fontSize: '11px', color: 'var(--text-muted)', marginTop: '6px'}}>
-                    Libur: {(holidays[emp.id] || []).join(', ') || 'Belum ada'}
+                  <div style={{fontSize: '11px', color: (holidays[emp.id] || []).length === 0 ? 'var(--accent-rose)' : 'var(--text-muted)', marginTop: '6px'}}>
+                    Libur ({(holidays[emp.id] || []).length} hari): {(holidays[emp.id] || []).join(', ') || 'Wajib diisi'}
                   </div>
                 </div>
               ))}
@@ -808,7 +930,18 @@ export default function App() {
                 {syncStatus === 'ok' && <span style={{fontSize:'12px', color:'var(--accent-emerald)', fontWeight:600}}>✓ Berhasil disimpan ke Excel!</span>}
                 {syncStatus === 'error' && <span style={{fontSize:'12px', color:'var(--accent-rose)', fontWeight:600}}>⚠️ {syncError || "Gagal menyimpan."}</span>}
               </div>
-              <button className="btn btn-primary" onClick={syncToExcel} disabled={syncStatus === 'loading'}>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  if (!allHolidaysConfigured) {
+                    alert("Wajib atur hari libur untuk semua karyawan terlebih dahulu!");
+                    setTab("libur");
+                    return;
+                  }
+                  syncToExcel();
+                }}
+                disabled={syncStatus === 'loading'}
+              >
                 {syncStatus === 'loading' ? 'Menyinkronkan...' : '💾 Simpan ke Excel'}
               </button>
             </div>
