@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 
 const EMPLOYEES = [
   { id: "bili",    name: "BILI",    role: "Spesialis / Senior", rate: 100000, bonus: 100000, specialRule: true },
@@ -119,7 +119,7 @@ const css = `
     opacity: 0.9;
   }
   .brand-title {
-    font-size: 28px;
+    font-size: clamp(1.375rem, 2.5vw, 1.75rem);
     font-weight: 800;
     color: #ffffff;
     letter-spacing: -0.02em;
@@ -134,6 +134,7 @@ const css = `
     margin-bottom: 24px;
   }
   .summary-card {
+    min-width: 0;
     background: rgba(23, 70, 162, 0.36);
     backdrop-filter: blur(12px);
     border: 1px solid rgba(125, 178, 255, 0.28);
@@ -161,10 +162,11 @@ const css = `
     font-size: 16px;
   }
   .summary-val {
-    font-size: 21px;
+    font-size: clamp(1.05rem, 2vw, 1.3125rem);
     font-weight: 800;
     color: #ffffff;
     letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
   }
 
   /* Controls */
@@ -173,7 +175,7 @@ const css = `
     justify-content: space-between;
     align-items: center;
     margin-bottom: 24px;
-    gap: 16px;
+    gap: 14px;
     flex-wrap: wrap;
   }
 
@@ -187,6 +189,7 @@ const css = `
     flex-wrap: wrap;
   }
   .tab-btn {
+    min-height: 44px;
     padding: 10px 20px;
     font-size: 14px;
     font-weight: 700;
@@ -213,27 +216,30 @@ const css = `
     align-items: center;
     background: rgba(255, 255, 255, 0.96);
     padding: 6px 10px;
-    border-radius: 999px;
+    border-radius: 16px;
     border: 1px solid rgba(125, 178, 255, 0.45);
     box-shadow: var(--shadow-sm);
   }
   .select-box {
+    min-height: 40px;
     border: 1px solid var(--border-color);
     padding: 7px 14px;
-    border-radius: 999px;
+    border-radius: 10px;
     font-size: 14px;
     font-weight: 700;
-    outline: none;
     color: var(--sapphire-950);
     background: #ffffff;
     cursor: pointer;
   }
-  .select-box:focus {
+  .select-box:focus-visible {
     border-color: var(--sapphire-500);
+    outline: 2px solid var(--sapphire-300);
+    outline-offset: 2px;
   }
 
   /* Employee Card */
   .emp-card {
+    min-width: 0;
     background: var(--bg-card);
     border: 1px solid rgba(125, 178, 255, 0.35);
     border-radius: var(--radius-lg);
@@ -420,10 +426,11 @@ const css = `
   /* Holiday 7-Column Calendar */
   .cal-grid-wrap {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 18px;
   }
   .cal-emp-box {
+    min-width: 0;
     padding: 18px;
     background: #f8fafc;
     border-radius: 18px;
@@ -449,8 +456,8 @@ const css = `
     text-transform: uppercase;
   }
   .cal-day-btn {
-    min-height: 38px;
-    border-radius: 8px;
+    min-height: 44px;
+    border-radius: 10px;
     border: 1px solid #cbd5e1;
     background: #ffffff;
     font-family: var(--font-mono);
@@ -614,7 +621,8 @@ const css = `
 
   /* Buttons */
   .btn {
-    padding: 10px 18px;
+    min-height: 44px;
+    padding: 10px 20px;
     font-size: 13px;
     font-weight: 700;
     border-radius: 999px;
@@ -710,18 +718,33 @@ const css = `
   }
   .animate-fade { animation: fadeIn 0.3s ease-out both; }
 
+  @media (prefers-reduced-motion: reduce) {
+    .animate-fade { animation: none; }
+    .day-btn, .cal-day-btn, .btn, .tab-btn, .progress-fill, .bar-fill { transition: none; }
+  }
+
   @media (max-width: 900px) {
     .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .controls-bar { align-items: stretch; }
   }
   @media (max-width: 640px) {
     .app-container { padding: 18px 14px 40px; }
     .header { padding: 20px; border-radius: 22px; }
-    .brand-title { font-size: 22px; }
     .summary-strip { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .summary-val { font-size: 17px; }
+    .tabs-wrapper { width: 100%; border-radius: 20px; }
+    .tab-btn { flex: 1 1 auto; padding: 10px 12px; font-size: 13px; }
+    .period-selector { width: 100%; justify-content: space-between; }
+    .select-box { flex: 1; }
     .days-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
     .bar-row { grid-template-columns: 74px 1fr 98px; gap: 8px; }
-    .stat-card.total { grid-column: span 2; }
+    .stat-card.total { grid-column: 1 / -1; }
+  }
+  @media (max-width: 480px) {
+    .summary-strip { grid-template-columns: 1fr; }
+    .days-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .bar-row { grid-template-columns: 1fr auto; gap: 6px 10px; }
+    .bar-track { grid-column: 1 / -1; order: 3; }
+    .bar-amount { order: 2; }
   }
 
   @media print {
@@ -1036,6 +1059,15 @@ export default function App() {
   const totalPresent = EMPLOYEES.reduce((sum, emp) => sum + summaries[emp.id].presentDays, 0);
   const maxTotalSalary = Math.max(1, ...EMPLOYEES.map(emp => summaries[emp.id].total));
 
+  useEffect(() => {
+    if (!slipTarget) return;
+    function onKeyDown(e) {
+      if (e.key === "Escape") setSlipTarget(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [slipTarget]);
+
   return (
     <>
       <style>{css}</style>
@@ -1048,6 +1080,7 @@ export default function App() {
           </div>
           <div>
             <button
+              type="button"
               className="btn btn-danger"
               onClick={() => {
                 if (window.confirm("Hapus semua data bulan ini?")) {
@@ -1063,6 +1096,7 @@ export default function App() {
           </div>
         </header>
 
+        <main>
         {/* 4 Summary Cards */}
         <div className="summary-strip animate-fade">
           <div className="summary-card highlight">
@@ -1097,34 +1131,34 @@ export default function App() {
 
         {/* Controls */}
         <div className="controls-bar animate-fade">
-          <div className="tabs-wrapper">
-            <button className={`tab-btn ${tab === 'libur' ? 'active' : ''}`} onClick={() => setTab('libur')}>
+          <div className="tabs-wrapper" role="tablist" aria-label="Tahapan penggajian">
+            <button type="button" role="tab" aria-selected={tab === 'libur'} className={`tab-btn ${tab === 'libur' ? 'active' : ''}`} onClick={() => setTab('libur')}>
               1. Atur Libur
             </button>
-            <button className={`tab-btn ${tab === 'absensi' ? 'active' : ''}`} onClick={() => setTab('absensi')}>
+            <button type="button" role="tab" aria-selected={tab === 'absensi'} className={`tab-btn ${tab === 'absensi' ? 'active' : ''}`} onClick={() => setTab('absensi')}>
               2. Isi Absensi
             </button>
-            <button className={`tab-btn ${tab === 'rekap' ? 'active' : ''}`} onClick={() => setTab('rekap')}>
+            <button type="button" role="tab" aria-selected={tab === 'rekap'} className={`tab-btn ${tab === 'rekap' ? 'active' : ''}`} onClick={() => setTab('rekap')}>
               3. Gaji & Slip
             </button>
           </div>
 
           <div className="period-selector">
-            <select className="select-box" value={month} onChange={e => setMonth(+e.target.value)}>
+            <select className="select-box" aria-label="Pilih bulan" value={month} onChange={e => setMonth(+e.target.value)}>
               {MONTHS.map((m, i) => <option key={i} value={i}>{m}</option>)}
             </select>
-            <select className="select-box" value={year} onChange={e => setYear(+e.target.value)}>
+            <select className="select-box" aria-label="Pilih tahun" value={year} onChange={e => setYear(+e.target.value)}>
               {[2026, 2027, 2028, 2029, 2030].map(y => <option key={y} value={y}>{y}</option>)}
             </select>
           </div>
         </div>
 
         {!allHolidaysConfigured && tab !== "libur" && (
-          <div className="alert-banner animate-fade">
+          <div className="alert-banner animate-fade" role="status">
             <span>
               ⚠️ <strong>Wajib Atur Libur:</strong> Harap isi tanggal libur untuk semua karyawan ({missingHolidayEmps.map(e => e.name).join(", ")}) terlebih dahulu.
             </span>
-            <button className="btn btn-primary" onClick={() => setTab("libur")}>
+            <button type="button" className="btn btn-primary" onClick={() => setTab("libur")}>
               Isi Hari Libur
             </button>
           </div>
@@ -1142,7 +1176,7 @@ export default function App() {
                 <span className="legend-item"><span className="legend-dot holiday" /> Libur (Abu-abu putus-putus)</span>
               </div>
               <div className="legend-flow">
-                Urutan ketuk hari kerja: Kosong (—) → HADIR → IZIN → ALPHA → Kosong. Ketuk tanggal LIBUR jika masuk saat libur (HADIR*).
+                Urutan ketuk hari kerja: Kosong (-) → HADIR → IZIN → ALPHA → Kosong. Ketuk tanggal LIBUR jika masuk saat libur (HADIR*).
               </div>
             </div>
 
@@ -1188,7 +1222,7 @@ export default function App() {
                         else if (att === "izin") cls += " izin";
                         else if (att === "alpha") cls += " alpha";
 
-                        let label = "—";
+                        let label = "-";
                         if (isHol) {
                           label = att === "present" ? "HADIR*" : "LBR";
                         } else if (att === "present") {
@@ -1202,6 +1236,7 @@ export default function App() {
 
                         return (
                           <button
+                            type="button"
                             key={day}
                             className={cls}
                             onClick={() => toggleDay(emp.id, day)}
@@ -1243,7 +1278,7 @@ export default function App() {
                     </div>
 
                     <div style={{marginTop: '16px', display: 'flex', justifyContent: 'flex-end'}}>
-                      <button className="btn btn-secondary" onClick={() => setSlipTarget(emp)}>
+                      <button type="button" className="btn btn-secondary" onClick={() => setSlipTarget(emp)}>
                         Lihat Slip
                       </button>
                     </div>
@@ -1312,11 +1347,12 @@ export default function App() {
                   : `Belum diatur: ${missingHolidayEmps.map(e => e.name).join(", ")}`}
               </span>
               <button
+                type="button"
                 className="btn btn-primary"
                 disabled={!allHolidaysConfigured}
                 onClick={() => setTab("absensi")}
               >
-                Lanjut Isi Absensi →
+                Lanjut Isi Absensi
               </button>
             </div>
           </div>
@@ -1350,6 +1386,7 @@ export default function App() {
                   {syncStatus === 'error' && <span style={{fontSize:'12px', color:'var(--accent-rose)', fontWeight:700}}>⚠️ {syncError || "Gagal menyimpan."}</span>}
                 </div>
                 <button
+                  type="button"
                   className="btn btn-primary"
                   onClick={() => {
                     if (!allHolidaysConfigured) {
@@ -1387,7 +1424,7 @@ export default function App() {
                           <td>{s.bonusPct}%</td>
                           <td><strong>{fmt(s.total)}</strong></td>
                           <td style={{textAlign:'right'}}>
-                            <button className="btn btn-secondary" style={{padding:'6px 14px', fontSize:'12px'}} onClick={() => setSlipTarget(emp)}>Slip</button>
+                            <button type="button" className="btn btn-secondary" onClick={() => setSlipTarget(emp)}>Slip</button>
                           </td>
                         </tr>
                       );
@@ -1405,6 +1442,7 @@ export default function App() {
             </div>
           </div>
         )}
+        </main>
       </div>
 
       {/* Slip Modal */}
@@ -1413,11 +1451,17 @@ export default function App() {
         const s = summaries[emp.id];
         return (
           <div className="modal-overlay" onClick={() => setSlipTarget(null)}>
-            <div className="modal-content animate-fade" onClick={e => e.stopPropagation()}>
+            <div
+              className="modal-content animate-fade"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="slip-modal-title"
+              onClick={e => e.stopPropagation()}
+            >
               <div className="modal-header">
                 <div>
                   <div style={{fontSize:'10px', fontWeight:800, opacity:0.8}}>SLIP GAJI</div>
-                  <div style={{fontSize:'20px', fontWeight:800}}>{emp.name}</div>
+                  <div id="slip-modal-title" style={{fontSize:'20px', fontWeight:800}}>{emp.name}</div>
                 </div>
                 <div style={{textAlign:'right'}}>
                   <div style={{fontSize:'12px'}}>{MONTHS[month]} {year}</div>
@@ -1435,8 +1479,8 @@ export default function App() {
                 </div>
               </div>
               <div style={{padding:'0 24px 24px', display:'flex', gap:'8px'}}>
-                <button className="btn btn-primary" style={{flex:1}} onClick={() => { syncSlipToExcel(emp); window.print(); }}>Cetak PDF</button>
-                <button className="btn btn-secondary" onClick={() => setSlipTarget(null)}>Tutup</button>
+                <button type="button" className="btn btn-primary" style={{flex:1}} onClick={() => { syncSlipToExcel(emp); window.print(); }}>Cetak PDF</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setSlipTarget(null)}>Tutup</button>
               </div>
             </div>
           </div>
