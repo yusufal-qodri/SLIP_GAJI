@@ -371,6 +371,7 @@ const css = `
     flex-shrink: 0;
   }
   .legend-dot.present { background: #059669; border: 1px solid #047857; }
+  .legend-dot.half { background: #0284c7; border: 1px solid #0369a1; }
   .legend-dot.izin { background: #eab308; border: 1px solid #ca8a04; }
   .legend-dot.alpha { background: #dc2626; border: 1px solid #b91c1c; }
   .legend-dot.holiday { background: #cbd5e1; border: 1.5px dashed #475569; }
@@ -412,6 +413,11 @@ const css = `
     border-color: #047857;
     color: #ffffff;
   }
+  .day-btn.half {
+    background: #0284c7;
+    border-color: #0369a1;
+    color: #ffffff;
+  }
   .day-btn.izin {
     background: #eab308;
     border-color: #ca8a04;
@@ -427,7 +433,8 @@ const css = `
     border: 1.5px dashed #64748b;
     color: #334155;
   }
-  .day-btn.holiday.present {
+  .day-btn.holiday.present,
+  .day-btn.holiday.half {
     background: var(--sapphire-800);
     border: 1.5px solid var(--sapphire-900);
     color: #ffffff;
@@ -487,6 +494,59 @@ const css = `
     background: var(--accent);
     border-color: var(--accent);
     color: #ffffff;
+  }
+
+  /* Kasbon Box */
+  .kasbon-box {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-sm);
+  }
+  .kasbon-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .kasbon-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+  .kasbon-hint {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .kasbon-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .kasbon-input {
+    min-height: 44px;
+    width: 150px;
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-primary);
+    background: #ffffff;
+    font-variant-numeric: tabular-nums;
+  }
+  .kasbon-input:disabled {
+    background: #f1f5f9;
+    color: var(--ink-muted);
   }
 
   /* Stats Grid */
@@ -768,6 +828,11 @@ const css = `
     border-color: #047857;
     color: #ffffff;
   }
+  .slip-cal-cell.half {
+    background: #0284c7;
+    border-color: #0369a1;
+    color: #ffffff;
+  }
   .slip-cal-cell.izin {
     background: #eab308;
     border-color: #ca8a04;
@@ -783,7 +848,8 @@ const css = `
     border: 1px dashed #64748b;
     color: #334155;
   }
-  .slip-cal-cell.holiday.present {
+  .slip-cal-cell.holiday.present,
+  .slip-cal-cell.holiday.half {
     background: var(--sapphire-800);
     border: 1px solid var(--sapphire-900);
     color: #ffffff;
@@ -886,6 +952,7 @@ export default function App() {
   const [izinOrder, setIzinOrder] = useLocalStorage("payroll_izin_order", {});
   const [holidays, setHolidays] = useLocalStorage("payroll_holidays", {});
   const [, setHolidayInput] = useLocalStorage("payroll_holidayinput", {});
+  const [kasbon, setKasbon] = useLocalStorage("payroll_kasbon", {});
 
   const daysInMonth = getDaysInMonth(year, month);
   const allDays = Array.from({ length: daysInMonth }, (_, i) => i + 1);
@@ -917,10 +984,13 @@ export default function App() {
 
     let next;
     if (isHol) {
-      next = cur === "present" ? null : "present";
+      if (!cur) next = "present";
+      else if (cur === "present") next = "half";
+      else next = null;
     } else {
       if (!cur) next = "present";
-      else if (cur === "present") next = "izin";
+      else if (cur === "present") next = "half";
+      else if (cur === "half") next = "izin";
       else if (cur === "izin") next = "alpha";
       else next = null;
     }
@@ -1008,14 +1078,19 @@ export default function App() {
 
       if (isHol) {
         if (att === "present") {
-          presentDays++;
-          workedHolidayDays++;
+          presentDays += 1;
+          workedHolidayDays += 1;
+        } else if (att === "half") {
+          presentDays += 0.5;
+          workedHolidayDays += 0.5;
         }
         continue;
       }
 
       if (att === "present") {
-        presentDays++;
+        presentDays += 1;
+      } else if (att === "half") {
+        presentDays += 0.5;
       } else if (att === "alpha" || att === "izin") {
         if (emp.id === "bili") {
           biliExtraAbsent++;
@@ -1036,7 +1111,7 @@ export default function App() {
       // Potongan gaji akhir bulan: selisih hari tidak masuk di luar kompensasi masuk di hari libur
       potonganHari = Math.max(0, absentDays - workedHolidayDays);
     }
-    const baseGaji = paidDays * emp.rate;
+    const baseGaji = Math.round(paidDays * emp.rate);
 
     let bonusPct;
     if (emp.id === "bili") {
@@ -1048,7 +1123,9 @@ export default function App() {
     }
 
     const bonusValue = Math.round(emp.bonus * bonusPct / 100);
-    const total = baseGaji + bonusValue;
+    const rawKasbon = Math.max(0, Number(kasbon[emp.id]) || 0);
+    const effectiveKasbon = Math.min(rawKasbon, baseGaji);
+    const total = baseGaji + bonusValue - effectiveKasbon;
 
     return {
       workDays: daysInMonth - hols.length,
@@ -1060,6 +1137,8 @@ export default function App() {
       bonusPct,
       bonusHangus,
       bonus: bonusValue,
+      kasbon: effectiveKasbon,
+      rawKasbon,
       total
     };
   }
@@ -1070,7 +1149,7 @@ export default function App() {
     for (const emp of EMPLOYEES) out[emp.id] = calcSummary(emp, bonusHangusByDay);
     return out;
   // eslint-disable-next-line
-  }, [attendance, izinOrder, holidays, month, year]);
+  }, [attendance, izinOrder, holidays, kasbon, month, year]);
 
   const [syncStatus, setSyncStatus] = useState(null);
   const [syncError, setSyncError] = useState(null);
@@ -1192,6 +1271,7 @@ export default function App() {
                   setIzinOrder({});
                   setHolidays({});
                   setHolidayInput({});
+                  setKasbon({});
                 }
               }}
             >
@@ -1263,12 +1343,13 @@ export default function App() {
               <div className="legend-title">Panduan Warna & Cara Ketuk Tanggal</div>
               <div className="legend-items">
                 <span className="legend-item"><span className="legend-dot present" /> Hadir (Hijau)</span>
+                <span className="legend-item"><span className="legend-dot half" /> Setengah Hari (Biru)</span>
                 <span className="legend-item"><span className="legend-dot izin" /> Izin (Kuning)</span>
                 <span className="legend-item"><span className="legend-dot alpha" /> Alpha / Tanpa Izin (Merah)</span>
                 <span className="legend-item"><span className="legend-dot holiday" /> Libur (Abu-abu putus-putus)</span>
               </div>
               <div className="legend-flow">
-                Urutan ketuk hari kerja: Kosong (-) → HADIR → IZIN → ALPHA → Kosong. Ketuk tanggal LIBUR jika masuk saat libur (HADIR*).
+                Mekanisme pengisian: Ketuk tanggal hari kerja secara berulang untuk mengganti status kehadiran (Belum Diisi, Hadir, Setengah Hari, Izin, Alpha). Pada tanggal libur, ketuk untuk mencatat kehadiran di hari libur (Hadir* atau 1/2*).
               </div>
             </div>
 
@@ -1311,14 +1392,19 @@ export default function App() {
                         let cls = "day-btn";
                         if (isHol) cls += " holiday";
                         if (att === "present") cls += " present";
+                        else if (att === "half") cls += " half";
                         else if (att === "izin") cls += " izin";
                         else if (att === "alpha") cls += " alpha";
 
                         let label = "-";
                         if (isHol) {
-                          label = att === "present" ? "HADIR*" : "LBR";
+                          if (att === "present") label = "HADIR*";
+                          else if (att === "half") label = "1/2*";
+                          else label = "LBR";
                         } else if (att === "present") {
                           label = "HADIR";
+                        } else if (att === "half") {
+                          label = "1/2";
                         } else if (att === "izin") {
                           const idx = (izinOrder[day] || []).indexOf(emp.id);
                           label = idx >= 0 ? `IZIN#${idx + 1}` : "IZIN";
@@ -1332,7 +1418,7 @@ export default function App() {
                             key={day}
                             className={cls}
                             onClick={() => toggleDay(emp.id, day)}
-                            title={isHol ? "Hari libur (klik jika masuk di hari libur)" : "Klik: Hadir -> Izin -> Alpha -> Kosong"}
+                            title={isHol ? "Hari libur (klik jika masuk penuh atau setengah hari)" : "Klik: Hadir -> Setengah Hari -> Izin -> Alpha -> Kosong"}
                           >
                             <span className="day-num">{day}</span>
                             <span className="day-status">{label}</span>
@@ -1341,12 +1427,64 @@ export default function App() {
                       })}
                     </div>
 
+                    <div className="kasbon-box">
+                      <div className="kasbon-info">
+                        <label className="kasbon-label" htmlFor={`kasbon-${emp.id}`}>
+                          Kasbon (Maksimal: {fmt(s.baseGaji)})
+                        </label>
+                        <span className="kasbon-hint">
+                          {s.baseGaji === 0
+                            ? "Belum bisa kasbon sebelum ada gaji pokok dari hari masuk."
+                            : `Batas kasbon sesuai gaji pokok (${s.presentDays} hari masuk).`}
+                        </span>
+                      </div>
+                      <div className="kasbon-controls">
+                        <input
+                          id={`kasbon-${emp.id}`}
+                          type="number"
+                          min={0}
+                          max={s.baseGaji}
+                          step={5000}
+                          disabled={s.baseGaji === 0}
+                          className="kasbon-input"
+                          placeholder="0"
+                          value={kasbon[emp.id] ?? ""}
+                          onChange={e => {
+                            const raw = e.target.value;
+                            if (raw === "") {
+                              setKasbon(prev => ({ ...prev, [emp.id]: 0 }));
+                              return;
+                            }
+                            const val = Math.max(0, Math.min(s.baseGaji, Number(raw) || 0));
+                            setKasbon(prev => ({ ...prev, [emp.id]: val }));
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={s.baseGaji === 0}
+                          onClick={() => setKasbon(prev => ({ ...prev, [emp.id]: s.baseGaji }))}
+                        >
+                          Maksimal
+                        </button>
+                        {s.kasbon > 0 && (
+                          <button
+                            type="button"
+                            className="btn btn-danger"
+                            onClick={() => setKasbon(prev => ({ ...prev, [emp.id]: 0 }))}
+                          >
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
                     <div className="stats-grid">
                       <div className="stat-card">
                         <span className="stat-label">Hadir</span>
                         <span className="stat-value" style={{color: 'var(--accent-emerald)'}}>
                           {s.presentDays}
-                          {s.workedHolidayDays > 0 && <span style={{fontSize:'11px', color:'var(--primary)'}}> (+{s.workedHolidayDays} lbr)</span>}
+                          {s.workedHolidayDays > 0 && <span style={{fontSize:'11px', color:'var(--sapphire-800)'}}> (+{s.workedHolidayDays} lbr)</span>}
                         </span>
                       </div>
                       <div className="stat-card">
@@ -1361,6 +1499,12 @@ export default function App() {
                         <span className="stat-label">Bonus</span>
                         <span className="stat-value">
                           {s.bonusHangus ? <span style={{color: "var(--accent-rose)"}}>0%</span> : `${s.bonusPct}%`}
+                        </span>
+                      </div>
+                      <div className="stat-card">
+                        <span className="stat-label">Kasbon</span>
+                        <span className="stat-value" style={{color: s.kasbon > 0 ? 'var(--accent-rose)' : 'var(--ink-muted)'}}>
+                          {s.kasbon > 0 ? `- ${fmt(s.kasbon)}` : fmt(0)}
                         </span>
                       </div>
                       <div className="stat-card total">
@@ -1501,6 +1645,7 @@ export default function App() {
                       <th>Absen</th>
                       <th>Gaji Pokok</th>
                       <th>Bonus</th>
+                      <th>Kasbon</th>
                       <th>Total</th>
                       <th></th>
                     </tr>
@@ -1514,6 +1659,9 @@ export default function App() {
                           <td>{s.absentDays} hari</td>
                           <td>{fmt(s.baseGaji)}</td>
                           <td>{s.bonusPct}%</td>
+                          <td style={{color: s.kasbon > 0 ? 'var(--accent-rose)' : 'var(--ink-muted)'}}>
+                            {s.kasbon > 0 ? `- ${fmt(s.kasbon)}` : fmt(0)}
+                          </td>
                           <td><strong>{fmt(s.total)}</strong></td>
                           <td style={{textAlign:'right'}}>
                             <button type="button" className="btn btn-secondary" onClick={() => setSlipTarget(emp)}>Slip</button>
@@ -1524,7 +1672,7 @@ export default function App() {
                     <tr className="total-row">
                       <td>TOTAL</td>
                       <td></td>
-                      <td colSpan={2}></td>
+                      <td colSpan={3}></td>
                       <td>{fmt(totalPayroll)}</td>
                       <td></td>
                     </tr>
@@ -1566,6 +1714,12 @@ export default function App() {
                 <div className="slip-row"><span>Absen</span><strong style={{color:'var(--accent-rose)'}}>{s.absentDays} Hari</strong></div>
                 <div className="slip-row"><span>Gaji Dasar</span><strong>{fmt(s.baseGaji)}</strong></div>
                 <div className="slip-row"><span>Bonus ({s.bonusPct}%)</span><strong style={{color:'var(--accent-emerald)'}}>{fmt(s.bonus)}</strong></div>
+                <div className="slip-row">
+                  <span>Kasbon</span>
+                  <strong style={{color: s.kasbon > 0 ? 'var(--accent-rose)' : 'var(--ink-muted)'}}>
+                    {s.kasbon > 0 ? `- ${fmt(s.kasbon)}` : fmt(0)}
+                  </strong>
+                </div>
 
                 <div className="slip-cal-section">
                   <div className="slip-cal-title">Kalender Kehadiran ({MONTHS[month]} {year})</div>
@@ -1582,12 +1736,17 @@ export default function App() {
                       let cls = "slip-cal-cell";
                       if (isHol) cls += " holiday";
                       if (att === "present") cls += " present";
+                      else if (att === "half") cls += " half";
                       else if (att === "izin") cls += " izin";
                       else if (att === "alpha") cls += " alpha";
 
                       let code = "-";
-                      if (isHol) code = att === "present" ? "H*" : "L";
-                      else if (att === "present") code = "H";
+                      if (isHol) {
+                        if (att === "present") code = "H*";
+                        else if (att === "half") code = "½*";
+                        else code = "L";
+                      } else if (att === "present") code = "H";
+                      else if (att === "half") code = "½";
                       else if (att === "izin") code = "I";
                       else if (att === "alpha") code = "A";
 
@@ -1601,10 +1760,11 @@ export default function App() {
                   </div>
                   <div className="slip-cal-legend">
                     <span>H: Hadir</span>
+                    <span>½: Setengah Hari</span>
                     <span>I: Izin</span>
                     <span>A: Alpha</span>
                     <span>L: Libur</span>
-                    <span>H*: Masuk Libur</span>
+                    <span>H*/½*: Masuk Libur</span>
                   </div>
                 </div>
 
