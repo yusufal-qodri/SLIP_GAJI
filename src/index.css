@@ -1,10 +1,15 @@
 :root {
-  --sapphire-950: #091747;
-  --sapphire-900: #0D2C8E;
-  --sapphire-800: #1746A2;
-  --sapphire-500: #3B82F6;
-  --sapphire-300: #7DB2FF;
-  --sapphire-100: #E6F0FF;
+  --bg-page: #f5f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+  --ink-primary: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #64748b;
+  --border-hairline: #e2e6ed;
+  --border-strong: #cbd5e1;
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #eff6ff;
 }
 
 *,
@@ -18,7 +23,8 @@
 html,
 body {
   min-height: 100%;
-  background-color: var(--sapphire-950);
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -39,6 +45,6 @@ select:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--sapphire-300);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
