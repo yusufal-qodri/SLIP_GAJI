@@ -1,15 +1,22 @@
 :root {
-  --bg-page: #f5f6f8;
+  --sapphire-950: #091747;
+  --sapphire-900: #0D2C8E;
+  --sapphire-800: #1746A2;
+  --sapphire-500: #3B82F6;
+  --sapphire-300: #7DB2FF;
+  --sapphire-100: #E6F0FF;
+
+  --bg-page: var(--sapphire-100);
   --bg-surface: #ffffff;
-  --bg-subtle: #f8fafc;
-  --ink-primary: #0f172a;
-  --ink-secondary: #475569;
-  --ink-muted: #64748b;
-  --border-hairline: #e2e6ed;
-  --border-strong: #cbd5e1;
-  --accent: #1d4ed8;
-  --accent-hover: #1e40af;
-  --accent-soft: #eff6ff;
+  --bg-subtle: #f5f9ff;
+  --ink-primary: var(--sapphire-950);
+  --ink-secondary: #1e3a6e;
+  --ink-muted: #4b6491;
+  --border-hairline: #cdddfb;
+  --border-strong: var(--sapphire-300);
+  --accent: var(--sapphire-800);
+  --accent-hover: var(--sapphire-900);
+  --accent-soft: var(--sapphire-100);
 }
 
 *,
@@ -45,6 +52,6 @@ select:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--sapphire-500);
   outline-offset: 2px;
 }

@@ -32,38 +32,45 @@ const SHEET_URL = "https://script.google.com/macros/s/AKfycbzDv34j3nY8-c9jk376xJ
 
 const WEEKDAYS = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 
-// ── Executive Ledger Theme (Clean, High-Craft, Non-AI) ─────────────────────
+// ── Royal Sapphire Executive Ledger Theme ─────────────────────────────────
 const css = `
   @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
   :root {
-    --bg-page: #f5f6f8;
+    --sapphire-950: #091747;
+    --sapphire-900: #0D2C8E;
+    --sapphire-800: #1746A2;
+    --sapphire-500: #3B82F6;
+    --sapphire-300: #7DB2FF;
+    --sapphire-100: #E6F0FF;
+
+    --bg-page: var(--sapphire-100);
     --bg-card: #ffffff;
-    --bg-subtle: #f8fafc;
+    --bg-subtle: #f5f9ff;
 
-    --ink-primary: #0f172a;
-    --ink-secondary: #475569;
-    --ink-muted: #64748b;
+    --ink-primary: var(--sapphire-950);
+    --ink-secondary: #1e3a6e;
+    --ink-muted: #4b6491;
 
-    --accent: #1d4ed8;
-    --accent-hover: #1e40af;
-    --accent-soft: #eff6ff;
+    --accent: var(--sapphire-800);
+    --accent-hover: var(--sapphire-900);
+    --accent-soft: var(--sapphire-100);
 
     --accent-emerald: #047857;
     --accent-rose: #be123c;
     --accent-amber: #b45309;
 
-    --border-hairline: #e2e6ed;
-    --border-color: #cbd5e1;
+    --border-hairline: #cdddfb;
+    --border-color: var(--sapphire-300);
 
     --radius-sm: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
     --radius-xl: 20px;
 
-    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-    --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 24px -12px rgba(15, 23, 42, 0.08);
-    --shadow-modal: 0 24px 48px -12px rgba(15, 23, 42, 0.22);
+    --shadow-sm: 0 1px 2px rgba(9, 23, 71, 0.06);
+    --shadow-card: 0 1px 3px rgba(9, 23, 71, 0.06), 0 8px 24px -12px rgba(13, 44, 142, 0.12);
+    --shadow-modal: 0 24px 48px -12px rgba(9, 23, 71, 0.32);
 
     --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -139,7 +146,7 @@ const css = `
     border-right: none;
   }
   .summary-card.highlight {
-    background: var(--accent-soft);
+    background: var(--sapphire-900);
   }
   .summary-top {
     font-size: 12px;
@@ -148,8 +155,8 @@ const css = `
     margin-bottom: 6px;
   }
   .summary-card.highlight .summary-top {
-    color: var(--accent);
-    font-weight: 700;
+    color: var(--sapphire-100);
+    font-weight: 600;
   }
   .summary-val {
     font-size: clamp(1.05rem, 2vw, 1.35rem);
@@ -160,7 +167,7 @@ const css = `
     overflow-wrap: anywhere;
   }
   .summary-card.highlight .summary-val {
-    color: var(--accent);
+    color: #ffffff;
   }
 
   /* Controls & Segmented Step Tabs */
@@ -174,7 +181,7 @@ const css = `
   }
 
   .tabs-wrapper {
-    background: #ebedf2;
+    background: #d5e4ff;
     border: 1px solid var(--border-hairline);
     padding: 4px;
     border-radius: var(--radius-md);
@@ -314,13 +321,13 @@ const css = `
   .progress-track {
     width: 100%;
     height: 6px;
-    background: #e2e8f0;
+    background: var(--sapphire-100);
     border-radius: 999px;
     overflow: hidden;
   }
   .progress-fill {
     height: 100%;
-    background: var(--accent);
+    background: var(--sapphire-500);
     border-radius: 999px;
     transition: width 0.25s ease;
   }
@@ -547,13 +554,13 @@ const css = `
   }
   .bar-track {
     height: 10px;
-    background: #eef2f6;
+    background: var(--sapphire-100);
     border-radius: 999px;
     overflow: hidden;
   }
   .bar-fill {
     height: 100%;
-    background: var(--accent);
+    background: var(--sapphire-500);
     border-radius: 999px;
     transition: width 0.3s ease;
   }
