@@ -679,10 +679,11 @@ const css = `
   .modal-content {
     background: #ffffff;
     border-radius: var(--radius-xl);
-    max-width: 450px;
+    max-width: 500px;
     width: 100%;
+    max-height: 92vh;
+    overflow-y: auto;
     box-shadow: var(--shadow-card);
-    overflow: hidden;
     text-align: left;
   }
   .modal-header {
@@ -702,6 +703,84 @@ const css = `
     padding: 10px 0;
     border-bottom: 1px solid #f1f5f9;
     font-size: 14px;
+  }
+  .slip-cal-section {
+    margin-top: 16px;
+    padding: 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+  }
+  .slip-cal-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--sapphire-900);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+  }
+  .slip-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .slip-cal-weekday {
+    text-align: center;
+    font-size: 9px;
+    font-weight: 800;
+    color: var(--text-muted);
+    padding-bottom: 2px;
+  }
+  .slip-cal-cell {
+    min-height: 32px;
+    border-radius: 6px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .slip-cal-cell.present {
+    background: #ecfdf5;
+    border-color: #10b981;
+    color: #047857;
+  }
+  .slip-cal-cell.izin {
+    background: #fefce8;
+    border-color: #eab308;
+    color: #a16207;
+  }
+  .slip-cal-cell.alpha {
+    background: #fef2f2;
+    border-color: #ef4444;
+    color: #b91c1c;
+  }
+  .slip-cal-cell.holiday {
+    background: #f1f5f9;
+    border: 1px dashed #94a3b8;
+    color: #64748b;
+  }
+  .slip-cal-cell.holiday.present {
+    background: #dbeafe;
+    border: 1px solid var(--sapphire-500);
+    color: var(--sapphire-900);
+  }
+  .slip-cal-day { font-size: 11px; font-weight: 700; line-height: 1.1; }
+  .slip-cal-code { font-size: 8px; font-weight: 800; line-height: 1; margin-top: 1px; }
+  .slip-cal-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-muted);
   }
   .slip-total {
     margin-top: 16px;
@@ -749,8 +828,8 @@ const css = `
 
   @media print {
     .modal-overlay { position: static; background: none; backdrop-filter: none; padding: 0; }
-    .modal-content { border: 1px solid #000; box-shadow: none; }
-    .header, .summary-strip, .controls-bar, .emp-card, .rekap-card, .chart-card, .legend-box { display: none !important; }
+    .modal-content { border: 1px solid #000; box-shadow: none; max-height: none; overflow: visible; }
+    .header, .summary-strip, .controls-bar, .emp-card, .rekap-card, .chart-card, .legend-box, .modal-actions { display: none !important; }
   }
 `;
 
@@ -1449,6 +1528,7 @@ export default function App() {
       {slipTarget && (() => {
         const emp = slipTarget;
         const s = summaries[emp.id];
+        const empHols = getHolidaysForEmp(emp.id);
         return (
           <div className="modal-overlay" onClick={() => setSlipTarget(null)}>
             <div
@@ -1473,12 +1553,54 @@ export default function App() {
                 <div className="slip-row"><span>Absen</span><strong style={{color:'var(--accent-rose)'}}>{s.absentDays} Hari</strong></div>
                 <div className="slip-row"><span>Gaji Dasar</span><strong>{fmt(s.baseGaji)}</strong></div>
                 <div className="slip-row"><span>Bonus ({s.bonusPct}%)</span><strong style={{color:'var(--accent-emerald)'}}>{fmt(s.bonus)}</strong></div>
+
+                <div className="slip-cal-section">
+                  <div className="slip-cal-title">Kalender Kehadiran ({MONTHS[month]} {year})</div>
+                  <div className="slip-cal-grid">
+                    {WEEKDAYS.map(w => (
+                      <div key={w} className="slip-cal-weekday">{w}</div>
+                    ))}
+                    {Array.from({ length: firstDayOffset }, (_, i) => (
+                      <div key={`slip-empty-${i}`} />
+                    ))}
+                    {allDays.map(day => {
+                      const isHol = empHols.includes(day);
+                      const att = getAttendance(emp.id, day);
+                      let cls = "slip-cal-cell";
+                      if (isHol) cls += " holiday";
+                      if (att === "present") cls += " present";
+                      else if (att === "izin") cls += " izin";
+                      else if (att === "alpha") cls += " alpha";
+
+                      let code = "-";
+                      if (isHol) code = att === "present" ? "H*" : "L";
+                      else if (att === "present") code = "H";
+                      else if (att === "izin") code = "I";
+                      else if (att === "alpha") code = "A";
+
+                      return (
+                        <div key={day} className={cls}>
+                          <span className="slip-cal-day">{day}</span>
+                          <span className="slip-cal-code">{code}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="slip-cal-legend">
+                    <span>H: Hadir</span>
+                    <span>I: Izin</span>
+                    <span>A: Alpha</span>
+                    <span>L: Libur</span>
+                    <span>H*: Masuk Libur</span>
+                  </div>
+                </div>
+
                 <div className="slip-total">
                   <span style={{fontWeight:700}}>TOTAL DITERIMA</span>
                   <span style={{fontSize:'20px', fontWeight:800, color:'var(--primary)'}}>{fmt(s.total)}</span>
                 </div>
               </div>
-              <div style={{padding:'0 24px 24px', display:'flex', gap:'8px'}}>
+              <div className="modal-actions" style={{padding:'0 24px 24px', display:'flex', gap:'8px'}}>
                 <button type="button" className="btn btn-primary" style={{flex:1}} onClick={() => { syncSlipToExcel(emp); window.print(); }}>Cetak PDF</button>
                 <button type="button" className="btn btn-secondary" onClick={() => setSlipTarget(null)}>Tutup</button>
               </div>
